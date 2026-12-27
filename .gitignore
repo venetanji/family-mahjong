@@ -1,0 +1,8 @@
+/target/
+*.wasm
+*.lion
+*.apk
+*.keystore
+*.p12
+/private/
+.env
