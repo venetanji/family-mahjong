@@ -6,9 +6,10 @@
 <link rel="stylesheet" href="style.css"><title>Mahjong Lion</title></head>
 <body><main id="shell">
 <header><button id="brand" aria-label="Regole del gioco"><img id="lion" alt=""><b>Mahjong <i>Lion</i></b></button>
-<div id="stats"><strong id="pairs">0 / 12</strong> <span>coppie</span><div id="bar"><div></div></div><b id="score"></b></div>
+<div id="stats"><strong id="pairs">0 / 12</strong> <span>coppie</span><div id="bar"><div></div></div><b id="score"></b><div id="players" hidden><span id="one"></span><span id="two"></span><span id="local" hidden></span></div></div>
 <div class="right"><button id="joint"></button><button id="menu" aria-label="Menu"></button></div></header>
-<section id="field"><div id="board" aria-label="Tavolo da gioco"></div></section>
+<section id="field"><div id="space"><div id="board" aria-label="Tavolo da gioco"></div></div></section>
+<div id="magnify" hidden><button id="smaller" aria-label="Riduci tessere">−</button><button id="fit" aria-label="Vedi tutto il tavolo">100%</button><button id="larger" aria-label="Ingrandisci tessere">+</button></div>
 <div id="message" aria-live="polite">Preparo le tessere…</div>
 <footer><button id="undo">Annulla</button><button id="hint">Aiuto</button><button id="mix">Mescola</button><button id="decks">Mazzi</button></footer>
 </main><div id="veil" hidden><section id="sheet" role="dialog" aria-modal="true" aria-labelledby="heading"><button id="close" aria-label="Chiudi">×</button><h2 id="heading"></h2><div id="body"></div></section></div>

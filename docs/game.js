@@ -7,12 +7,17 @@ const icon=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 for(let k of ['undo','hint','mix','decks','menu'])$(k).innerHTML=icon(k)+$(k).textContent;
 $('lion').src=starter.images[0];const baseDecks=[starter,...extras];
 function collection(packs){
- let used=new Set(),names=[],images=[];
- for(const d of [...packs,...baseDecks])for(let i=0;i<12&&images.length<36;i++){
-  if(used.has(d.images[i]))continue;
-  used.add(d.images[i]);images.push(d.images[i]);names.push(d.names[i])
+ const rows=packs.concat(baseDecks).slice(0,3);
+ function build(ordered,name){
+  let used=new Set(),names=[],images=[];
+  for(const d of [...ordered,...baseDecks])for(let i=0;i<12&&images.length<36;i++){
+   if(used.has(d.images[i]))continue;
+   used.add(d.images[i]);images.push(d.images[i]);names.push(d.names[i])
+  }
+  return {name,images,names}
  }
- return [...packs,...baseDecks].slice(0,3).concat([{name:'Tutte · 36 disegni',images,names}])
+ const out=rows.map((d,i)=>build([...rows.slice(i),...rows.slice(0,i)],d.name));
+ out.push(build(rows,'Tutte · 36 disegni'));return out
 }
 let custom=false;
 let engine,seed=1,decks=collection(baseDecks),historyLog=[],focusId=-1,who=0,online=0,screen='',sound=true,audio,installEvent,roomLink='',tips=[],fade,statusTimeout;
@@ -26,13 +31,46 @@ function note(){
  if(!read(1))return 'Tutte le coppie trovate!';
  if(read(8)===65535)return 'Nessuna coppia libera. Premi Mescola.';
  const i=read(2);
- if(i!==255)return (hosted&&read(3)>0?'Giocatore '+read(3)+' · ':'')+deck().names[tile(i).k]+' · Cerca il suo doppio';
+ if(i!==255)return deck().names[tile(i).k]+' · Cerca il suo doppio';
+ if(zoom)return 'Trascina per spostare il tavolo';
  return hosted&&online?'Insieme · '+online+(online===1?' telefono connesso':' telefoni connessi'):'Abbina due tessere uguali con un lato libero';
 }
 function tile(i){let v=read(100+i);return {v,x:(v>>1&31)/2,y:(v>>6&31)/2,z:v>>11&3,k:v>>13&63,free:!!(v>>19)}}
+let zoom=0;
+const magnifications=[1,1.5,2,2.5];
+function setZoom(next){
+ const f=$('field'),px=(f.scrollLeft+f.clientWidth/2)/f.scrollWidth,py=(f.scrollTop+f.clientHeight/2)/f.scrollHeight;
+ zoom=Math.max(0,Math.min(next,magnifications.length-1));
+ $('fit').textContent=Math.round(100*magnifications[zoom])+'%';
+ $('smaller').disabled=!zoom;$('larger').disabled=zoom===magnifications.length-1;
+ f.classList.toggle('zoomed',!!zoom);size();
+ f.scrollLeft=px*f.scrollWidth-f.clientWidth/2;f.scrollTop=py*f.scrollHeight-f.clientHeight/2;if(engine)toast(note());
+}
+if(!tv){
+ $('magnify').hidden=false;
+ $('larger').onclick=()=>setZoom(zoom+1);
+ $('smaller').onclick=()=>setZoom(zoom-1);
+ $('fit').onclick=()=>setZoom(0);
+ $('smaller').disabled=true
+}
+function showScores(put){
+ const team=hosted&&(online>0||read(12)+read(13)>0||guest);
+ if($('players').hidden===team){$('players').hidden=!team;$('score').hidden=team}
+ if(!team)return;
+ put('one',(who===1?'Tu':'Giocatore 1')+' · '+read(12));
+ put('two',(who===2?'Tu':'Giocatore 2')+' · '+read(13));
+ $('local').hidden=!read(11);if(read(11))put('local','TV · '+read(11));
+}
+function playerResults(){
+ if(!hosted||!(online||read(12)||read(13)))return;
+ el('p','Giocatore 1 · '+read(12)+'   /   Giocatore 2 · '+read(13)+(read(11)?'   /   TV · '+read(11):''))
+}
+
+
 function size(){
  if(!engine)return;let lev=read(5),cols=Math.max(read(9),[6,9,8,10][lev]),rows=Math.max(read(10),[4,7,8,10][lev]),box=$('field').getBoundingClientRect();
  let dx=Math.min((box.width-5)/cols,box.height/(rows*1.15+.46)),dy=Math.min((box.height-dx*.46)/rows,dx*1.255);
+ dx*=magnifications[zoom];dy*=magnifications[zoom];
  const b=$('board'),foot=Math.max(2,dx*.068);b.style.width=cols*dx+'px';b.style.height=rows*dy+'px';
  for(let [key,value]of Object.entries({dx,dy,w:dx*.992,h:dy*.983,foot,lift:foot*1.75}))b.style.setProperty('--'+key,value+'px');
 }
@@ -72,11 +110,11 @@ function draw(onlyPick=false){
  let n=read(0),d=deck(),chosen=read(2),before=prevPicked;prevPicked=chosen;
  if(!onlyPick){
   if(lastLayout!==read(5)||read(9)>[6,9,8,10][read(5)]||read(10)>[4,7,8,10][read(5)]){lastLayout=read(5);size()}
-  let c=read(1);
+  let c=read(1);showScores(put);
   function put(k,t){if($(k).textContent!==t)$(k).textContent=t}
   put('score',((n/2-c)*100)+' punti');put('pairs',(n/2-c)+' / '+n/2);$('bar').firstChild.style.width=(100-c*200/n)+'%';
   for(let [k,inactive] of [['undo',!read(4)],['hint',!c],['mix',!c]])if($(k).disabled!==inactive)$(k).disabled=inactive;
-  const title=!hosted?'Solitario':guest?'Insieme':online?online+' conness'+(online===1?'o':'i'):'Gioca in due';
+  const title=!hosted?'Solitario':guest?'Gioc. '+who:online?online+' conness'+(online===1?'o':'i'):'Gioca in due';
   if($('joint').textContent!==title)$('joint').innerHTML=icon(hosted?'joint':'install')+title;
   for(let i=0;i<MAX_TILES;i++)if(i<n||boardRows[i])syncPiece(i,tile(i),d,chosen);
  }else{
@@ -110,9 +148,9 @@ function blocked(b,text){
 }
 function fly(i,j){
  let nodes=[$('t'+i),$('t'+j)];if(nodes.some(n=>!n))return;
- let r=$('board').getBoundingClientRect(),cx=r.x+r.width/2,cy=r.y+r.height/2;
+ let r=$(zoom?'field':'board').getBoundingClientRect(),cx=r.x+r.width/2,cy=r.y+r.height/2;
  let parts=nodes.map(b=>[b,b.getBoundingClientRect()]).sort((a,b)=>a[1].x-b[1].x);
- if(matchMedia('(prefers-reduced-motion: reduce)').matches){nodes.forEach(b=>b.remove());return}
+ if((zoom&&parts.some(([,a])=>a.right<r.left||a.left>r.right||a.bottom<r.top||a.top>r.bottom))||matchMedia('(prefers-reduced-motion: reduce)').matches){nodes.forEach(b=>b.remove());return}
  parts.forEach(([b,old],k)=>{
   let w=old.width,h=old.height,dir=k?1:-1,tx=cx-old.left-w*.5,ty=cy-old.top-h*.5;
   b.removeAttribute('id');b.className='tile flying';b.style.cssText='position:fixed;left:'+old.left+'px;top:'+old.top+'px;width:'+w+'px;height:'+h+'px;z-index:1100;--foot:3px;--lift:5px;';
@@ -128,50 +166,66 @@ function fly(i,j){
  });
 }
 
-function win(){dialog('won',hosted&&online?'Che bella squadra!':'Tavolo completato!');picture(starter.images[0],'badge');el('p','Tutte le '+read(0)/2+' coppie sono al loro posto.');btn('Ancora una partita',()=>cmd(4,read(5)),true);btn('Cambia tavolo',levels)}
-function apply(op,n,p,silent=false){
- let first=read(2);let res=engine.act(op,n,p);historyLog.push([op,n,p]);if(silent)return;
+function win(){dialog('won',hosted&&online?'Che bella squadra!':'Tavolo completato!');picture(starter.images[0],'badge');el('p','Tutte le '+read(0)/2+' coppie sono al loro posto.');playerResults();btn('Ancora una partita',()=>cmd(4,read(5)),true);btn('Cambia tavolo',levels)}
+function apply(op,n,p,silent=false,privateTap=false){
+ let first=op===7?n>>>8:read(2);let res=engine.act(op,n,p);
+ if(!privateTap)historyLog.push([op,n,p]);if(silent)return;
+ if(op===7){n=n&255;if(!res){if(who===p)toast('Coppia già presa',1100);return}}
  if(op===6){if(screen==='share')back();return}
  const hadTips=tips.length;clearTimeout(fade);tips=[];
  if([5,6,7].includes(res))fly(first,n);
- if(op===5){let v=read(8);if(v!==65535){tips=[Math.floor(v/256),v%256];fade=setTimeout(()=>{tips=[];draw()},4700)}}
+ if(op===5){let v=read(8);if(v!==65535){tips=[Math.floor(v/256),v%256];if(zoom){let a=$('t'+tips[0]),b=$('t'+tips[1]),f=$('field');f.scrollTo({left:Math.min(a.offsetLeft,b.offsetLeft)+$('board').offsetLeft-12,top:Math.min(a.offsetTop,b.offsetTop)+$('board').offsetTop-12})}fade=setTimeout(()=>{tips=[];draw()},4700)}}
  if(res===11||res===10||screen==='won')back();
  if(op===1||op===2||op===3||op===4)lastLayout=-1;
  draw(!hadTips&&op===0&&[0,1,2,3,4,13].includes(res));if(res===2||res===13){let b=$('t'+n);if(!b)return;b.classList.add('bad');setTimeout(()=>b.classList.remove('bad'),250);blocked(b,res===13?'Coperta da un’altra tessera':'Bloccata a destra e a sinistra')}
  
- if(res===5)toast(['Una coppia!','Ben fatto!','Eccole qui!'][read(1)%3],1000);
+ if(op===7&&res===5&&who!==p)toast((p?'Giocatore '+p:'TV')+' · Una coppia!',820);
+ else if(res===5)toast(['Una coppia!','Ben fatto!','Eccole qui!'][read(1)%3],1000);
  if(res===6)setTimeout(()=>{if(!read(1))win()},850);if(res===9)toast('Tessere mescolate',1300);
  if(op===5&&tips.length)toast('Ecco una coppia libera',2600);
  if(res!==0)ring(res)
 }
-let start=3,busy=false,pending=[],participant=(Math.random().toString(36).slice(2)+'00000000').slice(0,12),begun=false,neterr=0;
+let postingPair=false,start=3,busy=false,pending=[],participant=(Math.random().toString(36).slice(2)+'00000000').slice(0,12),begun=false,neterr=0;
 if(guest){try{participant=sessionStorage.lionId||(sessionStorage.lionId=participant)}catch{}}
 function req(route,post=false){
  let ctl=new AbortController(),timeout=setTimeout(()=>ctl.abort(),4800);
  return fetch(route,{cache:'no-store',headers:{'X-Lion':'1'},method:post?'POST':'GET',signal:ctl.signal}).then(r=>{if(!r.ok)throw Error('offline');return r}).finally(()=>clearTimeout(timeout))
 }
 async function sync(){
- if(busy||!hosted)return;busy=true;let evt=pending.shift();
+ if(busy||!hosted)return;busy=true;let evt=pending.shift();postingPair=evt?.[0]===7;
  try{
   let j=await (await req('sync-'+participant+'-'+historyLog.length+(evt?'-'+evt.join('-'):''),!!evt)).json();
   if(j.full){toast('Il tavolo è già al completo.');return}
   if(!j.seed)throw Error('offline');
   if(!begun||j.seed!==seed||j.from===0&&historyLog.length){seed=j.seed;engine.init(seed,1,3);historyLog=[]}
   let redraw=!begun||online!==j.n||neterr>0;
-  neterr=0;who=j.p;online=j.n;
-  for(let m of j.actions)apply(...m,!begun);
+  redraw=redraw||who!==j.p;neterr=0;who=j.p;online=j.n;
+  for(let m of j.actions){
+   if(m[0]>0&&m[0]<5)pending=pending.filter(([op])=>op!==7);
+   apply(...m,!begun)
+  }
   if(redraw){draw();if(screen==='share'&&$('joined'))$('joined').textContent=online+' / 2 telefoni connessi';if(screen==='share'&&online===2)back()}
   if(!begun&&!read(1))win();begun=true;
  }catch(e){if(++neterr>=3)toast('Connessione interrotta. Controlla il Wi-Fi o inquadra il nuovo QR.')}
- finally{busy=false;if(pending.length)setTimeout(sync,0)}
+ finally{busy=false;postingPair=false;if(pending.length)setTimeout(sync,0)}
 }
 function cmd(op,n=0){
  if(op!==0&&screen!=='share'&&screen)back();
- if(hosted){if(!begun)return;if(pending.length<3){
-    pending.push([op,n]);
-    if(op===0&&boardRows[n]?.a.free){const b=$('t'+n);b?.classList.add('tapped');setTimeout(()=>b?.classList.remove('tapped'),150)}
-   }sync();return}
- apply(op,n,0);store('partita',{seed,start,actions:historyLog})
+ if(hosted){
+  if(!begun)return;
+  // Taps, mismatches and hints are private to each player. Only submit complete pairs.
+  if(op===5){apply(op,n,who,false,true);return}
+  if(op===0){
+   if(postingPair||pending.some(([kind])=>kind===7))return;
+   const a=read(2);
+   if(a===255||a===n||!tile(n).free||tile(a).k!==tile(n).k){apply(0,n,who,false,true);return}
+   const b=$('t'+n);b?.classList.add('tapped');setTimeout(()=>b?.classList.remove('tapped'),160);
+   op=7;n=a*256+n
+  }
+  if(pending.length<3)pending.push([op,n]);
+  sync();return
+ }
+ apply(op,n,0);store('partita',{seed,start,limit:4,actions:historyLog})
 }
 function levels(){
  dialog('levels','Scegli il tavolo');el('p','Mosaico usa tutti i 36 disegni, quattro volte ciascuno.');
@@ -182,7 +236,7 @@ function themes(){
  decks.forEach((d,i)=>{let b=btn('',()=>cmd(3,i),d===deck());b.classList.add('deck');for(let j of (i===3?[0,12,24]:[0,1,2])){let im=el('img','','',b);im.src=d.images[j]}el('span',d.name,'',b)});
  if(!hosted){btn('Importa un mazzo privato',choose);if(custom)btn('Ripristina i mazzi di base',()=>{store('custom',null);custom=false;decks=collection(baseDecks);cmd(3,3)})}
  if(guest){privateDownload();installLink()}
- el('small','Passando da 12 a 36 disegni o viceversa, si rimescolano le tessere rimaste.')
+ el('small', read(5)===3?'Mosaico usa tutti i disegni, quattro volte ciascuno.':read(5)===0?'Questo tavolo usa 12 disegni.':'Prima il mazzo scelto, poi gli altri fino a '+(read(0)/4)+' disegni. Al massimo quattro copie per immagine.')
 }
 const valid=pack=>Array.isArray(pack)&&pack.length>0&&pack.length<=3&&pack.every(d=>typeof d.name==='string'&&d.name.length<35&&Array.isArray(d.images)&&d.images.length===12&&d.images.every(im=>typeof im==='string'&&/^data:image\/webp;base64,[a-zA-Z0-9+/=]+$/.test(im))&&d.names.length===12&&d.names.every(n=>typeof n==='string'&&n.length<=36));
 async function choose(){
@@ -197,8 +251,8 @@ function help(){
  dialog('rules','Come si gioca');
  el('p','Tocca due tessere uguali per farle sparire. Puoi prendere una tessera se non è coperta e se ha almeno un lato libero, a destra o a sinistra.');
  el('p','Se ti blocchi, premi Aiuto per illuminare una coppia o Mescola per cambiare la disposizione.');
- if(hosted)el('p','Sul tavolo condiviso uno può iniziare la coppia e l’altro completarla.');
- btn('Ho capito',back,true)
+ if(hosted)el('p','Ciascuno sceglie entrambe le tessere sul proprio telefono. Quando una coppia sparisce, guadagna un punto chi l’ha completata per primo.');
+ if(!tv)el('p','Premi + per ingrandire le tessere e trascina il tavolo in ogni direzione. Tocca la percentuale per vederlo tutto.');btn('Ho capito',back,true)
 }
 function privateDownload(){
  const link=el('a','Salva i mazzi sul telefono','btn');link.href='Lion.lion';link.download='Lion.lion';link.rel='noreferrer';
@@ -221,7 +275,7 @@ function solo(){
 async function share(){
  if(!hosted){solo();return}
  if(guest){
-  dialog('guest','Giocatore '+who);el('p','Giocate sullo stesso tavolo. La prima tessera può sceglierla uno e la seconda l’altro.');
+  dialog('guest','Giocatore '+who);el('p','Scegli entrambe le tessere sul tuo telefono. L’altro giocatore vedrà solo le coppie completate. Annulla vale per tutto il tavolo.');
   btn('Mostra il tavolo sulla TV',()=>{back();cmd(6)},true);btn('Solitario offline e mazzi',solo);return
  }
  dialog('share','Giochiamo insieme');el('p','Connettiti allo stesso Wi-Fi e inquadra il QR con uno o due telefoni.');
@@ -271,7 +325,11 @@ async function boot(){
  }else{
   let pack=get('custom',null);if(valid(pack)){custom=true;decks=collection(pack)}
   let save=get('partita',null);seed=save?.seed||rnd();let initial=save?(save.start??0):3;start=initial;engine.init(seed,1,initial);
-  if(save?.actions)for(let a of save.actions)apply(...a,true);
+  if(save?.actions){
+   if(!save.limit)apply(8,seed,0,true);
+   for(let a of save.actions)apply(...a,true);
+   if(!save.limit){apply(9,0,0,true);store('partita',{seed,start,limit:4,actions:historyLog})}
+  }
   draw();if(!read(1))win();else if(location.hash==="#mazzi"){solo();history.replaceState(null,"",location.pathname)}
   if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>toast('Gioco disponibile solo con rete. Riprova il salvataggio offline.',5000))
  }

@@ -13,13 +13,13 @@ Usa **Aiuto** per vedere una coppia possibile. Con **Annulla** recuperi l'ultima
 
 ## Android e gioco offline
 
-Apri il link con Chrome e scegli *Aggiungi alla schermata Home* o *Installa app*. La prima apertura richiede la rete. Il solitario conserva sul dispositivo il mazzo scelto e le mosse. L'interfaccia è in italiano.
+Apri il link con Chrome e scegli *Aggiungi alla schermata Home* o *Installa app*. La prima apertura richiede la rete. Il solitario conserva sul dispositivo il mazzo scelto e le mosse. Usa **+** per ingrandire le tessere e scorri in orizzontale o in verticale. Toccando la percentuale torni alla vista completa.
 
-La versione pubblica include Prato in fiore, Orto e frutta e All’aperto. In **Mazzi** puoi scegliere una sola serie da 12 disegni oppure combinarle tutte e tre. Quando passi da 12 a 36 disegni o viceversa, le tessere rimaste si rimescolano. Se hai ricevuto un file di tessere personalizzate, scegli **Mazzi → Importa un mazzo privato**. Il browser legge il file in locale, senza caricarlo su un server. Puoi rimuoverlo con **Ripristina i mazzi di base**. La cancellazione dei dati del sito elimina anche la partita e i mazzi salvati. Il file scaricato rimane nella cartella Download finché non lo rimuovi.
+La versione pubblica include Prato in fiore, Orto e frutta e All’aperto. In **Mazzi** scegli la serie preferita o mescola tutti i disegni. Se ne servono altri, il tavolo attinge alle altre serie per mantenere il limite di quattro tessere uguali. Cambiando modalità, le tessere rimaste si rimescolano. Se hai ricevuto un file di tessere personalizzate, scegli **Mazzi → Importa un mazzo privato**. Il browser legge il file in locale, senza caricarlo su un server. Puoi rimuoverlo con **Ripristina i mazzi di base**. La cancellazione dei dati del sito elimina anche la partita e i mazzi salvati. Il file scaricato rimane nella cartella Download finché non lo rimuovi.
 
 ## Tavolo condiviso
 
-La versione Android per TV ospita una stanza temporanea nella rete di casa. Due telefoni sulla stessa rete possono aprire il QR mostrato dall'app, scegliere una tessera ciascuno e giocare insieme. Le mosse arrivano a tutti nello stesso ordine. Il solitario di GitHub Pages funziona indipendentemente da questa modalità.
+La versione Android per TV ospita una stanza temporanea nella rete di casa. Due telefoni sulla stessa rete possono aprire il QR mostrato dall'app, giocare sullo stesso tavolo e vedere il numero di coppie raccolte da ciascuno. Ogni giocatore seleziona entrambe le tessere sul proprio schermo. Se i due giocatori prendono la stessa coppia, il punto va a chi la completa per primo. Annulla ripristina anche i punteggi. Il solitario di GitHub Pages funziona indipendentemente da questa modalità.
 
 ## Sviluppo
 

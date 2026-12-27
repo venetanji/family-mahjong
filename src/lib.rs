@@ -15,6 +15,7 @@ struct Board {
     alive: [bool; MAX],
     len: usize,
     seed: u32,
+    legacy: bool,
 }
 impl Board {
     fn random(&mut self, n: usize) -> usize {
@@ -29,12 +30,13 @@ impl Board {
             v.swap(i, j);
         }
     }
-    fn new(seed: u32, size: u32, theme: u32) -> Self {
+    fn new(seed: u32, size: u32, theme: u32, legacy: bool) -> Self {
         let mut b = Self {
             tiles: [Tile::default(); MAX],
             alive: [false; MAX],
             len: 0,
             seed: seed.max(1),
+            legacy,
         };
         // Positions in half-tile units. The highest layers use offset seams.
         if size == 0 {
@@ -119,12 +121,32 @@ impl Board {
     }
     fn retheme(&mut self, theme: u32) {
         let pairs = self.remaining() as usize / 2;
-        let mut kinds: Vec<u8> = (0..if theme == 3 { 36 } else { 12 }).collect();
+        // Even a preferred suit must supply at most two pairs of any design.
+        let count = if theme == 3 {
+            36
+        } else if self.legacy {
+            12
+        } else {
+            (self.len / 4).max(12) as u8
+        };
+        let mut kinds: Vec<u8> = (0..count).collect();
         if theme == 3 {
             self.mix(&mut kinds)
         }
         let pool = kinds.into_iter().cycle().take(pairs).collect();
         self.deal(pool);
+    }
+    fn migrate(&mut self, theme: u32) {
+        self.legacy = false;
+        let mut copies = [0; 36];
+        for i in 0..self.len {
+            if self.has(i) {
+                copies[self.tiles[i].kind as usize] += 1;
+            }
+        }
+        if copies.iter().any(|&count| count > 4) {
+            self.retheme(theme)
+        }
     }
     fn row(&mut self, x: i8, y: i8, z: i8, n: i8) {
         for i in 0..n {
@@ -255,7 +277,8 @@ impl Board {
 }
 struct Game {
     b: Board,
-    history: Vec<(Board, u32)>,
+    history: Vec<(Board, u32, [u32; 3])>,
+    scores: [u32; 3],
     pick: u32,
     owner: u32,
     level: u32,
@@ -265,8 +288,9 @@ struct Game {
 impl Game {
     fn init(seed: u32, level: u32, theme: u32) -> Self {
         Self {
-            b: Board::new(seed, level, theme),
+            b: Board::new(seed, level, theme, false),
             history: vec![],
+            scores: [0; 3],
             pick: NONE,
             owner: 0,
             level,
@@ -278,7 +302,32 @@ impl Game {
         if self.history.len() >= 100 {
             self.history.remove(0);
         }
-        self.history.push((self.b, self.theme));
+        self.history.push((self.b, self.theme, self.scores));
+    }
+    // A seat keeps its first tap locally. A completed pair is the unit of shared play.
+    fn take(&mut self, a: usize, b: usize, who: u32) -> u32 {
+        if who > 2
+            || a == b
+            || !self.b.free(a)
+            || !self.b.free(b)
+            || self.b.tiles[a].kind != self.b.tiles[b].kind
+        {
+            return 0;
+        }
+        self.remember();
+        self.scores[who as usize] += 1;
+        self.b.alive[a] = false;
+        self.b.alive[b] = false;
+        if self.pick == a as u32 || self.pick == b as u32 {
+            self.pick = NONE;
+        }
+        if self.b.remaining() == 0 {
+            return 6;
+        }
+        if self.b.hint().is_none() {
+            return 7;
+        }
+        5
     }
     fn apply(&mut self, op: u32, n: u32, who: u32) -> u32 {
         match op {
@@ -308,17 +357,7 @@ impl Game {
                 if self.pick != NONE
                     && self.b.tiles[self.pick as usize].kind == self.b.tiles[i].kind
                 {
-                    self.remember();
-                    self.b.alive[self.pick as usize] = false;
-                    self.b.alive[i] = false;
-                    self.pick = NONE;
-                    if self.b.remaining() == 0 {
-                        return 6;
-                    }
-                    if self.b.hint().is_none() {
-                        return 7;
-                    }
-                    return 5;
+                    return self.take(self.pick as usize, i, who);
                 }
                 let old = self.pick;
                 self.owner = who;
@@ -330,7 +369,8 @@ impl Game {
                 }
             }
             1 => {
-                if let Some((b, theme)) = self.history.pop() {
+                if let Some((b, theme, scores)) = self.history.pop() {
+                    self.scores = scores;
                     self.theme = theme;
                     self.b = b;
                     self.pick = NONE;
@@ -369,8 +409,14 @@ impl Game {
                 if n == 3 {
                     self.theme = 3;
                 }
-                self.b = Board::new(self.b.seed.wrapping_add(12791), n, self.theme);
+                self.b = Board::new(
+                    self.b.seed.wrapping_add(12791),
+                    n,
+                    self.theme,
+                    self.b.legacy,
+                );
                 self.history.clear();
+                self.scores = [0; 3];
                 self.pick = NONE;
                 11
             }
@@ -378,6 +424,20 @@ impl Game {
                 self.pick = NONE;
                 12
             }
+            // Replay old offline saves under their original dealing rules before migration.
+            8 if who == 0 && self.history.is_empty() => {
+                self.b = Board::new(n, self.level, self.theme, true);
+                0
+            }
+            9 if who == 0 && self.b.legacy => {
+                self.b.migrate(self.theme);
+                for (b, t, _) in &mut self.history {
+                    b.migrate(*t);
+                }
+                self.pick = NONE;
+                0
+            }
+            7 => self.take((n >> 8) as usize, (n & 255) as usize, who),
             _ => 0,
         }
     }
@@ -416,6 +476,7 @@ pub extern "C" fn read(q: u32) -> u32 {
                 .map(|t| t.y as u32 / 2 + 1)
                 .max()
                 .unwrap_or(0),
+            11..=13 => a.scores[(q - 11) as usize],
             100..=243 => {
                 let j = q as usize - 100;
                 if !b.has(j) {
