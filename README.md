@@ -7,6 +7,7 @@ Un solitario illustrato a coppie, senza cronometro. Trova due tessere identiche.
 - **Piccolo** ha 24 tessere su due piani.
 - **Laguna** ha 72 tessere, tre livelli e due disposizioni.
 - **Terrazza** ha 96 tessere su quattro livelli.
+- **Mosaico** ha 144 tessere, quattro per ognuno dei 36 disegni.
 
 Usa **Aiuto** per vedere una coppia possibile. Con **Annulla** recuperi l'ultima coppia o annulli un rimescolamento. **Mescola** ridistribuisce i pezzi rimasti, compattandoli se sono impilati senza vie di uscita.
 
@@ -14,7 +15,7 @@ Usa **Aiuto** per vedere una coppia possibile. Con **Annulla** recuperi l'ultima
 
 Apri il link con Chrome e scegli *Aggiungi alla schermata Home* o *Installa app*. La prima apertura richiede la rete. Il solitario conserva sul dispositivo il mazzo scelto e le mosse. L'interfaccia è in italiano.
 
-La versione pubblica include il mazzo Prato in fiore. Se hai ricevuto un file di tessere personalizzate, scegli **Mazzi → Importa un mazzo privato**. Il browser legge il file in locale, senza caricarlo su un server. Puoi rimuoverlo con **Usa solo il mazzo base**. La cancellazione dei dati del sito elimina anche la partita e i mazzi salvati. Il file scaricato rimane nella cartella Download finché non lo rimuovi.
+La versione pubblica include Prato in fiore, Orto e frutta e All’aperto. In **Mazzi** puoi scegliere una sola serie da 12 disegni oppure combinarle tutte e tre. Quando passi da 12 a 36 disegni o viceversa, le tessere rimaste si rimescolano. Se hai ricevuto un file di tessere personalizzate, scegli **Mazzi → Importa un mazzo privato**. Il browser legge il file in locale, senza caricarlo su un server. Puoi rimuoverlo con **Ripristina i mazzi di base**. La cancellazione dei dati del sito elimina anche la partita e i mazzi salvati. Il file scaricato rimane nella cartella Download finché non lo rimuovi.
 
 ## Tavolo condiviso
 
@@ -33,6 +34,6 @@ node rules.cjs lion.wasm
 python -m http.server 8000 --directory docs --bind 127.0.0.1
 ~~~
 
-Apri [localhost](http://127.0.0.1:8000). Il test simula 105 partite, verifica i livelli, gli abbinamenti tra due giocatori, il ripristino delle mosse e il rimescolamento a tavolo bloccato.
+Apri [localhost](http://127.0.0.1:8000). Il test simula 140 partite, verifica i livelli, gli abbinamenti tra due giocatori, il ripristino delle mosse e il rimescolamento a tavolo bloccato.
 
 Quando modifichi i contenuti precache, incrementa il nome della cache in docs/sw.js prima di pubblicare.

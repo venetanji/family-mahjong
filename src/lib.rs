@@ -1,7 +1,7 @@
 //! The rules are shared by the TV, desktop and phone. No platform dependencies.
 use std::cell::RefCell;
-const MAX: usize = 96;
-const NONE: u32 = 99;
+const MAX: usize = 144;
+const NONE: u32 = 255;
 #[derive(Clone, Copy, Default)]
 struct Tile {
     x: i8,
@@ -12,7 +12,7 @@ struct Tile {
 #[derive(Clone, Copy)]
 struct Board {
     tiles: [Tile; MAX],
-    alive: u128,
+    alive: [bool; MAX],
     len: usize,
     seed: u32,
 }
@@ -29,10 +29,10 @@ impl Board {
             v.swap(i, j);
         }
     }
-    fn new(seed: u32, size: u32) -> Self {
+    fn new(seed: u32, size: u32, theme: u32) -> Self {
         let mut b = Self {
             tiles: [Tile::default(); MAX],
-            alive: 0,
+            alive: [false; MAX],
             len: 0,
             seed: seed.max(1),
         };
@@ -87,7 +87,7 @@ impl Board {
                     }
                 }
             }
-        } else {
+        } else if size == 2 {
             // 56+28+10+2, a four-tier terrace.
             for (r, w) in [6, 8, 6, 8, 8, 6, 8, 6].iter().enumerate() {
                 b.row(8 - w, 2 * r as i8, 0, *w)
@@ -99,10 +99,32 @@ impl Board {
                 b.row(x, y, 2, n)
             }
             b.row(6, 7, 3, 2)
+        } else {
+            // Mosaico, 80 + 40 + 20 + 4. A wide base and a raised central rosette.
+            for (r, w) in [6, 8, 8, 10, 8, 8, 10, 8, 8, 6].iter().enumerate() {
+                b.row(10 - w, 2 * r as i8, 0, *w)
+            }
+            for (r, w) in [4, 6, 6, 8, 6, 6, 4].iter().enumerate() {
+                b.row(10 - w, 2 * r as i8 + 3, 1, *w)
+            }
+            for (r, w) in [2, 4, 4, 4, 4, 2].iter().enumerate() {
+                b.row(10 - w, 2 * r as i8 + 4, 2, *w)
+            }
+            for y in [7, 11] {
+                b.row(8, y, 3, 2)
+            }
         }
-        let pool: Vec<u8> = (0..b.len / 2).map(|i| (i % 12) as u8).collect();
-        b.deal(pool);
+        b.retheme(theme);
         b
+    }
+    fn retheme(&mut self, theme: u32) {
+        let pairs = self.remaining() as usize / 2;
+        let mut kinds: Vec<u8> = (0..if theme == 3 { 36 } else { 12 }).collect();
+        if theme == 3 {
+            self.mix(&mut kinds)
+        }
+        let pool = kinds.into_iter().cycle().take(pairs).collect();
+        self.deal(pool);
     }
     fn row(&mut self, x: i8, y: i8, z: i8, n: i8) {
         for i in 0..n {
@@ -111,11 +133,14 @@ impl Board {
     }
     fn add(&mut self, x: i8, y: i8, z: i8) {
         self.tiles[self.len] = Tile { x, y, z, kind: 0 };
-        self.alive |= 1 << self.len;
+        self.alive[self.len] = true;
         self.len += 1;
     }
     fn has(&self, i: usize) -> bool {
-        i < self.len && self.alive & (1 << i) != 0
+        i < self.len && self.alive[i]
+    }
+    fn remaining(&self) -> u32 {
+        self.alive[..self.len].iter().filter(|v| **v).count() as u32
     }
     fn free(&self, i: usize) -> bool {
         if !self.has(i) {
@@ -168,18 +193,24 @@ impl Board {
             if attempt == 64 {
                 // A tower of two tiles with no side exit may remain after a non-prescribed match.
                 // Spread only the survivors into a flat, solvable board.
-                let mut k = 0;
+                let mut k: i16 = 0;
                 for i in 0..self.len {
                     if self.has(i) {
-                        let w = if self.len == 24 {
+                        let w = if self.len == 144 {
+                            if self.remaining() > 100 {
+                                12
+                            } else {
+                                10
+                            }
+                        } else if self.len == 24 {
                             6
                         } else if self.len == 72 {
                             9
                         } else {
                             8
                         };
-                        self.tiles[i].x = 2 * (k % w);
-                        self.tiles[i].y = 2 * (k / w);
+                        self.tiles[i].x = (2 * (k % w)) as i8;
+                        self.tiles[i].y = (2 * (k / w)) as i8;
                         self.tiles[i].z = 0;
                         k += 1;
                     }
@@ -196,10 +227,10 @@ impl Board {
                 }
                 for &i in &open[..2] {
                     self.tiles[i].kind = kind;
-                    self.alive &= !(1 << i)
+                    self.alive[i] = false
                 }
             }
-            if self.alive == 0 {
+            if self.remaining() == 0 {
                 self.alive = start;
                 return;
             }
@@ -207,7 +238,7 @@ impl Board {
         unreachable!()
     }
     fn reshuffle(&mut self) {
-        let mut counts = [0u8; 12];
+        let mut counts = [0u8; 36];
         let mut pool = Vec::new();
         for i in 0..self.len {
             if self.has(i) {
@@ -224,7 +255,7 @@ impl Board {
 }
 struct Game {
     b: Board,
-    history: Vec<Board>,
+    history: Vec<(Board, u32)>,
     pick: u32,
     owner: u32,
     level: u32,
@@ -234,7 +265,7 @@ struct Game {
 impl Game {
     fn init(seed: u32, level: u32, theme: u32) -> Self {
         Self {
-            b: Board::new(seed, level),
+            b: Board::new(seed, level, theme),
             history: vec![],
             pick: NONE,
             owner: 0,
@@ -244,10 +275,10 @@ impl Game {
         }
     }
     fn remember(&mut self) {
-        if self.history.len() >= 60 {
+        if self.history.len() >= 100 {
             self.history.remove(0);
         }
-        self.history.push(self.b);
+        self.history.push((self.b, self.theme));
     }
     fn apply(&mut self, op: u32, n: u32, who: u32) -> u32 {
         match op {
@@ -278,9 +309,10 @@ impl Game {
                     && self.b.tiles[self.pick as usize].kind == self.b.tiles[i].kind
                 {
                     self.remember();
-                    self.b.alive &= !((1 << self.pick) | (1 << n));
+                    self.b.alive[self.pick as usize] = false;
+                    self.b.alive[i] = false;
                     self.pick = NONE;
-                    if self.b.alive == 0 {
+                    if self.b.remaining() == 0 {
                         return 6;
                     }
                     if self.b.hint().is_none() {
@@ -298,7 +330,8 @@ impl Game {
                 }
             }
             1 => {
-                if let Some(b) = self.history.pop() {
+                if let Some((b, theme)) = self.history.pop() {
+                    self.theme = theme;
                     self.b = b;
                     self.pick = NONE;
                     8
@@ -307,7 +340,7 @@ impl Game {
                 }
             }
             2 => {
-                if self.b.alive == 0 {
+                if self.b.remaining() == 0 {
                     return 0;
                 }
                 self.remember();
@@ -316,19 +349,27 @@ impl Game {
                 9
             }
             3 => {
-                if n > 2 {
+                if n > 3 {
                     return 0;
                 }
+                if (self.theme == 3) != (n == 3) && self.b.remaining() > 0 {
+                    self.remember();
+                    self.b.retheme(n);
+                }
+                self.pick = NONE;
                 self.theme = n;
                 10
             }
             4 => {
-                if n > 2 {
+                if n > 3 {
                     return 0;
                 }
                 self.level = n;
                 self.number += 1;
-                self.b = Board::new(self.b.seed.wrapping_add(12791), n);
+                if n == 3 {
+                    self.theme = 3;
+                }
+                self.b = Board::new(self.b.seed.wrapping_add(12791), n, self.theme);
                 self.history.clear();
                 self.pick = NONE;
                 11
@@ -344,7 +385,7 @@ impl Game {
 thread_local! {static G:RefCell<Game>=RefCell::new(Game::init(7,1,0));}
 #[no_mangle]
 pub extern "C" fn init(seed: u32, level: u32, theme: u32) {
-    G.with(|g| *g.borrow_mut() = Game::init(seed, level.min(2), theme.min(2)))
+    G.with(|g| *g.borrow_mut() = Game::init(seed, level.min(3), theme.min(3)))
 }
 #[no_mangle]
 pub extern "C" fn act(op: u32, n: u32, who: u32) -> u32 {
@@ -357,15 +398,25 @@ pub extern "C" fn read(q: u32) -> u32 {
         let b = &a.b;
         match q {
             0 => b.len as u32,
-            1 => b.alive.count_ones() / 2,
+            1 => b.remaining() / 2,
             2 => a.pick,
             3 => a.owner,
             4 => a.history.len() as u32,
             5 => a.level,
             6 => a.theme,
             7 => a.number,
-            8 => b.hint().map(|(i, j)| (i * 100 + j) as u32).unwrap_or(9999),
-            100..=195 => {
+            8 => b.hint().map(|(i, j)| (i * 256 + j) as u32).unwrap_or(65535),
+            9 => b.tiles[..b.len]
+                .iter()
+                .map(|t| t.x as u32 / 2 + 1)
+                .max()
+                .unwrap_or(0),
+            10 => b.tiles[..b.len]
+                .iter()
+                .map(|t| t.y as u32 / 2 + 1)
+                .max()
+                .unwrap_or(0),
+            100..=243 => {
                 let j = q as usize - 100;
                 if !b.has(j) {
                     return 0;
@@ -375,7 +426,7 @@ pub extern "C" fn read(q: u32) -> u32 {
                     + ((t.y as u32) << 6)
                     + ((t.z as u32) << 11)
                     + ((t.kind as u32) << 13)
-                    + ((b.free(j) as u32) << 18)
+                    + ((b.free(j) as u32) << 19)
             }
             _ => 0,
         }

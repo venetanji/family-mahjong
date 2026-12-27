@@ -69,3 +69,23 @@ footer{position:absolute;right:3.5vw;bottom:15vh;flex-direction:column;align-ite
 #field{margin:0 19vw}#message{font-size:13px;width:90%;margin:auto}
 }
 @media(min-aspect-ratio:6/5) and (min-height:450px){header{grid-template-columns:1fr 1fr}.right{grid-column:2}}
+
+/* Static edges keep the tile silhouette legible without filtering a full moving board. */
+#board,#brand img,.tile,.tile.lock,.tile img,.tile.sel,.tile.tip,.tile.focused,.tile:focus-visible{filter:none}
+#board{contain:layout style}
+.tile,.tile.upper{
+ --edge:#705c43;--side:#3d806c;
+ border:1px solid var(--edge);
+ background:linear-gradient(140deg,#fff,#fffdf0 72%,#fcf2d5);
+ border-radius:11%;transition:none;
+ box-shadow:inset 0 -2px #e3cda4,0 var(--foot) var(--side),0 calc(var(--foot) + 1px) #072e2c,1px var(--lift) 5px #05181388
+}
+.tile.lock{background:#f1e8d4;--edge:#7c6d55;--side:#39685b}
+.tile.upper{--edge:#584329;box-shadow:inset 0 -2px #e8cda2,0 var(--foot) #508772,0 calc(var(--foot) + 1px) #082619,1px var(--lift) 8px 2px #161507a8}
+.tile img{object-fit:contain;width:96%;height:95%}
+.tile.sel,.tile.tapped,.tile.tip{background:#93f6cd;outline:3px solid #ffc03a;outline-offset:-2px;box-shadow:0 var(--foot) #8c5106,0 0 0 2px #ffdb46}
+.tile.sel[data-owner="2"]{background:#ffaeb1;outline-color:#a9313d}
+.tile.sel{transform:translateY(-4%) scale(1.025)}
+.tile.flying{pointer-events:none;will-change:transform,opacity;transition:none;contain:layout style}
+@keyframes hint{to{transform:translate3d(0,-6%,0)}}
+@media(orientation:portrait){#body .deck span{font-size:.88em}#body .btn img{width:1.9em;height:1.9em}}
